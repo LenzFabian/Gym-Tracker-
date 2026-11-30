@@ -7,6 +7,7 @@ import * as goals from './views/goals.js';
 import * as settings from './views/settings.js';
 import * as news from './views/news.js';
 import { L, setLang } from './i18n.js';
+import { scheduleSync, syncNow } from './hubsync.js';
 
 const views = { home, training, food, weight, goals, settings, news };
 
@@ -113,6 +114,7 @@ function run(name, el, ev) {
   if (result !== false) {
     save();
     render();
+    scheduleSync();
   }
 }
 
@@ -220,12 +222,18 @@ actions.toggleLang = () => {
 
 window.addEventListener('hashchange', render);
 window.addEventListener('pagehide', saveNow);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    saveNow();
+    void syncNow(false, true); // Privat-Hub: Zusammenfassung mitschicken, falls sich etwas geändert hat
+  }
+});
 
 setLang(state.settings.lang);
 renderShell();
 render();
 news.loadNews();
+scheduleSync();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service Worker nicht registriert', e));

@@ -1,6 +1,7 @@
 import { state, replaceState, defaultState } from '../store.js';
 import { esc, today, parseNum, fmtInput } from '../util.js';
-import { toast, navigate, applyLang } from '../app.js';
+import { toast, navigate, applyLang, render as neuZeichnen } from '../app.js';
+import { getHub, setHub, lastSent, syncNow } from '../hubsync.js';
 import { L, getLang } from '../i18n.js';
 import { getApiKey, setApiKey } from '../ai.js';
 
@@ -43,6 +44,11 @@ export function render() {
     </section>
 
     <section class="card">
+      <h3>Privat-Hub</h3>
+      ${hubCard()}
+    </section>
+
+    <section class="card">
       <h3>${L('Daten & Backup', 'Data & backup')}</h3>
       <p class="small">${L(`Alle Daten liegen nur auf diesem Gerät (${counts}). Wenn du den Browser-Speicher löschst oder das Handy wechselst, sind sie weg – exportiere deshalb regelmäßig ein Backup, z. B. in iCloud/Google Drive.`, `All data is stored only on this device (${counts}). If you clear browser storage or switch phones, it is gone – so export a backup regularly, e.g. to iCloud/Google Drive.`)}</p>
       <button class="btn primary block" data-action="exportData">${L('Backup exportieren', 'Export backup')}</button>
@@ -61,7 +67,43 @@ export function render() {
     </section>`;
 }
 
+function hubCard() {
+  const hub = getHub();
+  const last = lastSent();
+  if (!hub) {
+    return `<label class="field"><span>${L('Verbindung', 'Connection')}</span>
+        <input id="s-hub" type="password" autocomplete="off" placeholder="https://script.google.com/…/exec#…" data-change="hubConnect"></label>
+      <p class="small muted">${L('Im Privat-Hub unter Einstellungen → Brücke → „Beides zusammen kopieren“ und hier einfügen. Danach gehen nur Zusammenfassungen (Gewichtstrend, Trainings dieser Woche, Kalorien heute) an dein Google-Konto – keine einzelnen Einträge.', 'In the Privat-Hub go to Settings → Bridge → “copy both” and paste it here. Only summaries (weight trend, workouts this week, calories today) are sent to your Google account – no individual entries.')}</p>`;
+  }
+  return `<p class="small">${L('Verbunden.', 'Connected.')} ${last ? `${L('Zuletzt gesendet', 'Last sent')}: ${esc(new Date(last.at).toLocaleString())}` : L('Noch nichts gesendet.', 'Nothing sent yet.')}</p>
+    <div class="grid2">
+      <button class="btn primary" data-action="hubSend">${L('Jetzt senden', 'Send now')}</button>
+      <button class="btn ghost" data-action="hubDisconnect">${L('Trennen', 'Disconnect')}</button>
+    </div>`;
+}
+
 export const actions = {
+  hubConnect(el) {
+    if (!setHub(el.value)) {
+      toast(L('Das sieht nicht nach der Verbindung aus dem Privat-Hub aus.', 'That does not look like the Privat-Hub connection.'));
+      return false;
+    }
+    syncNow(true).then((r) => {
+      toast(r.ok ? L('Mit dem Privat-Hub verbunden ✓', 'Connected to Privat-Hub ✓') : `${L('Senden fehlgeschlagen', 'Sending failed')}: ${r.error}`);
+      neuZeichnen();
+    });
+  },
+  hubSend() {
+    syncNow(true).then((r) => {
+      toast(r.ok ? L('Gesendet ✓', 'Sent ✓') : `${L('Senden fehlgeschlagen', 'Sending failed')}: ${r.error}`);
+      neuZeichnen();
+    });
+    return false;
+  },
+  hubDisconnect() {
+    if (!confirm(L('Verbindung zum Privat-Hub trennen?', 'Disconnect from Privat-Hub?'))) return false;
+    setHub('');
+  },
   setLang(el) {
     state.settings.lang = el.dataset.lang;
     applyLang();

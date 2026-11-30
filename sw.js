@@ -1,5 +1,5 @@
 // Offline-Cache für die App-Hülle. Bei Änderungen an Dateien VERSION erhöhen.
-const VERSION = 'v11';
+const VERSION = 'v12';
 const CACHE = `gym-tracker-${VERSION}`;
 const ASSETS = [
   './',
@@ -16,6 +16,7 @@ const ASSETS = [
   './js/off.js',
   './js/scanner.js',
   './js/ai.js',
+  './js/hubsync.js',
   './vendor/anthropic-sdk.mjs',
   './js/views/home.js',
   './js/views/training.js',
